@@ -5,7 +5,7 @@ namespace Raxos\Container;
 
 use Closure;
 use Generator;
-use Raxos\Container\Attribute\{Inject, Proxy, Tag};
+use Raxos\Container\Attribute\{Inject, Proxy, Singleton, Tag};
 use Raxos\Container\Error\{AutowireFailedException, DependencyCannotAutowireException, DependencyCannotInstantiateException, ReflectionFailedException, TaggedDependencyNotFoundException};
 use Raxos\Contract\Container\{ContainerExceptionInterface, ContainerInterface};
 use Raxos\Reflection\{ClassReflector, FunctionReflector, MethodReflector, ParameterReflector, TypeReflector};
@@ -178,6 +178,13 @@ final class Container implements ContainerInterface
                 } else {
                     $property->setValue($instance, $this->get($property->getType()->getName(), $inject->tag));
                 }
+            }
+
+            $singleton = $classRef->getAttribute(Singleton::class);
+
+            if ($singleton !== null) {
+                $identifier = $this->resolveTaggedIdentifier($abstract, $singleton->tag);
+                $this->singletons[$identifier] = $singleton;
             }
 
             return $instance;
