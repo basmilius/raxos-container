@@ -184,7 +184,7 @@ final class Container implements ContainerInterface
 
             if ($singleton !== null) {
                 $identifier = $this->resolveTaggedIdentifier($abstract, $singleton->tag);
-                $this->singletons[$identifier] = $singleton;
+                $this->singletons[$identifier] = $instance;
             }
 
             return $instance;
