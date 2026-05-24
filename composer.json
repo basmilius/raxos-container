@@ -33,5 +33,8 @@
         "raxos/contract": "*",
         "raxos/error": "*",
         "raxos/foundation": "*"
+    },
+    "suggest": {
+        "psr/container": "Required for PsrContainerAdapter to expose the container as a PSR-11 ContainerInterface."
     }
 }

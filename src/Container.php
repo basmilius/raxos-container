@@ -5,17 +5,28 @@ namespace Raxos\Container;
 
 use Closure;
 use Generator;
-use Raxos\Container\Attribute\{Inject, Proxy, Singleton, Tag};
-use Raxos\Container\Error\{AutowireFailedException, DependencyCannotAutowireException, DependencyCannotInstantiateException, ReflectionFailedException, TaggedDependencyNotFoundException};
+use Raxos\Container\Attribute\{Env, Inject, Proxy, Singleton, Tag};
+use Raxos\Container\Error\{AutowireFailedException, DependencyCannotAutowireException, DependencyCannotInstantiateException, InvalidCallableException, ReflectionFailedException, TaggedDependencyNotFoundException};
 use Raxos\Contract\Container\{ContainerExceptionInterface, ContainerInterface};
 use Raxos\Reflection\{ClassReflector, FunctionReflector, MethodReflector, ParameterReflector, TypeReflector};
 use ReflectionException;
+use ReflectionMethod;
 use Throwable;
 use UnitEnum;
 use function array_filter;
+use function array_key_exists;
 use function debug_backtrace;
+use function is_array;
+use function is_object;
+use function is_string;
 use function iterator_to_array;
+use function method_exists;
+use function Raxos\Foundation\env;
+use function str_ends_with;
 use function str_starts_with;
+use function strlen;
+use function strtolower;
+use function substr;
 use const ARRAY_FILTER_USE_BOTH;
 use const DEBUG_BACKTRACE_IGNORE_ARGS;
 
@@ -26,7 +37,7 @@ use const DEBUG_BACKTRACE_IGNORE_ARGS;
  * @package Raxos\Container
  * @since 2.0.0
  */
-final class Container implements ContainerInterface
+class Container implements ContainerInterface
 {
 
     /**
@@ -43,7 +54,12 @@ final class Container implements ContainerInterface
         public readonly bool $production = false,
         private array $definitions = [],
         private array $singletons = []
-    ) {}
+    )
+    {
+        $this->singletons[ContainerInterface::class] = $this;
+        $this->singletons[self::class] = $this;
+        $this->singletons[static::class] = $this;
+    }
 
     /**
      * {@inheritdoc}
@@ -98,6 +114,40 @@ final class Container implements ContainerInterface
     /**
      * {@inheritdoc}
      * @author Bas Milius <bas@mili.us>
+     * @since 2.2.0
+     */
+    public function instance(string $abstract, object $instance, UnitEnum|string|null $tag = null): void
+    {
+        $identifier = $this->resolveTaggedIdentifier($abstract, $tag);
+
+        $this->singletons[$identifier] = $instance;
+    }
+
+    /**
+     * {@inheritdoc}
+     * @author Bas Milius <bas@mili.us>
+     * @since 2.2.0
+     */
+    public function tagged(UnitEnum|string $tag): iterable
+    {
+        $tagName = $tag instanceof UnitEnum ? $tag->name : $tag;
+        $suffix = "@{$tagName}";
+        $suffixLength = strlen($suffix);
+
+        foreach ($this->singletons as $key => $_) {
+            if (!str_ends_with($key, $suffix)) {
+                continue;
+            }
+
+            $abstract = substr($key, 0, -$suffixLength);
+
+            yield $abstract => $this->resolve($abstract, $tag);
+        }
+    }
+
+    /**
+     * {@inheritdoc}
+     * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
     public function unbind(string $abstract, bool $tagged = false): void
@@ -134,6 +184,66 @@ final class Container implements ContainerInterface
     {
         return isset($this->definitions[$abstract])
             || isset($this->singletons[$this->resolveTaggedIdentifier($abstract, $tag)]);
+    }
+
+    /**
+     * {@inheritdoc}
+     * @author Bas Milius <bas@mili.us>
+     * @since 2.2.0
+     */
+    public function call(Closure|array|string $callable, array $args = []): mixed
+    {
+        try {
+            $chain = $this->createChain();
+
+            if ($callable instanceof Closure) {
+                $reflector = new FunctionReflector($callable);
+
+                return $reflector->invokeArgs(iterator_to_array($this->autowireDependencies($chain, $reflector, $args)));
+            }
+
+            if (is_array($callable)) {
+                [$target, $method] = $this->parseArrayCallable($callable);
+            } elseif (is_string($callable) && method_exists($callable, '__invoke')) {
+                $target = $callable;
+                $method = '__invoke';
+            } else {
+                throw new InvalidCallableException($callable);
+            }
+
+            $instance = is_object($target) ? $target : $this->resolve($target);
+            $methodRef = new MethodReflector(new ReflectionMethod($instance, $method));
+            $arguments = iterator_to_array($this->autowireDependencies($chain, $methodRef, $args));
+
+            return $methodRef->invokeArgs($instance, $arguments);
+        } catch (ReflectionException $err) {
+            throw new ReflectionFailedException($err);
+        }
+    }
+
+    /**
+     * Resolve the array form of a callable to its target and method name.
+     *
+     * @param array $callable
+     *
+     * @return array{0: object|string, 1: string}
+     * @throws ContainerExceptionInterface
+     * @author Bas Milius <bas@mili.us>
+     * @since 2.2.0
+     */
+    private function parseArrayCallable(array $callable): array
+    {
+        if (!isset($callable[0], $callable[1]) || !is_string($callable[1])) {
+            throw new InvalidCallableException($callable);
+        }
+
+        $target = $callable[0];
+
+        if (!is_object($target) && !is_string($target)) {
+            throw new InvalidCallableException($callable);
+        }
+
+        return [$target, $callable[1]];
     }
 
     /**
@@ -198,19 +308,28 @@ final class Container implements ContainerInterface
      *
      * @param DependencyChain|null $chain
      * @param FunctionReflector|MethodReflector $method
+     * @param array<string, mixed> $args
      *
      * @return Generator
      * @throws ContainerExceptionInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    private function autowireDependencies(?DependencyChain $chain, FunctionReflector|MethodReflector $method): Generator
+    private function autowireDependencies(?DependencyChain $chain, FunctionReflector|MethodReflector $method, array $args = []): Generator
     {
         try {
             $chain?->add($method);
 
             foreach ($method->getParameters() as $parameter) {
-                yield $this->autowireDependency(
+                $name = $parameter->getName();
+
+                if (array_key_exists($name, $args)) {
+                    yield $name => $args[$name];
+
+                    continue;
+                }
+
+                yield $name => $this->autowireDependency(
                     clone $chain,
                     $parameter,
                     $parameter->getAttribute(Tag::class)?->name
@@ -283,6 +402,12 @@ final class Container implements ContainerInterface
     private function autowireBuiltInDependency(?DependencyChain $chain, ParameterReflector $parameter): mixed
     {
         try {
+            $env = $parameter->getAttribute(Env::class);
+
+            if ($env !== null) {
+                return $this->resolveEnvDependency($chain, $parameter, $env);
+            }
+
             $typeRef = $parameter->getType();
             $tag = $parameter->getAttribute(Tag::class)?->name;
 
@@ -306,6 +431,48 @@ final class Container implements ContainerInterface
         } catch (ReflectionException $err) {
             throw new ReflectionFailedException($err);
         }
+    }
+
+    /**
+     * Resolves a parameter annotated with {@see Env}.
+     *
+     * @param DependencyChain|null $chain
+     * @param ParameterReflector $parameter
+     * @param Env $env
+     *
+     * @return string|int|float|bool|null
+     * @throws ContainerExceptionInterface
+     * @throws ReflectionException
+     * @author Bas Milius <bas@mili.us>
+     * @since 2.2.0
+     */
+    private function resolveEnvDependency(?DependencyChain $chain, ParameterReflector $parameter, Env $env): string|int|float|bool|null
+    {
+        $raw = env($env->name);
+
+        if ($raw === null) {
+            if ($parameter->hasDefaultValue()) {
+                return $parameter->getDefaultValue();
+            }
+
+            if ($parameter->getType()->isNullable()) {
+                return null;
+            }
+
+            throw new DependencyCannotAutowireException($chain, new Dependency($parameter));
+        }
+
+        $raw = (string)$raw;
+
+        return match ($parameter->getType()->getName()) {
+            'int' => (int)$raw,
+            'float' => (float)$raw,
+            'bool' => match (strtolower($raw)) {
+                '1', 'true', 'yes', 'on' => true,
+                default => false,
+            },
+            default => $raw,
+        };
     }
 
     /**
@@ -350,11 +517,17 @@ final class Container implements ContainerInterface
     private function resolve(string $abstract, UnitEnum|string|null $tag = null): object
     {
         try {
-            $chain = $this->createChain();
-            $classRef = new ClassReflector($abstract);
             $identifier = $this->resolveTaggedIdentifier($abstract, $tag);
 
-            // Singletons
+            // Hot-path: already-resolved singleton (non-Closure). Skip reflection entirely.
+            if (isset($this->singletons[$identifier]) && !($this->singletons[$identifier] instanceof Closure)) {
+                /** @var object */
+                return $this->singletons[$identifier];
+            }
+
+            $chain = $this->createChain();
+
+            // Singletons that still need to be resolved (Closure factory).
             if (isset($this->singletons[$identifier])) {
                 $instance = $this->singletons[$identifier];
 
@@ -363,12 +536,12 @@ final class Container implements ContainerInterface
                     $this->singletons[$identifier] = $instance;
                 }
 
-                $chain?->add($classRef);
+                $chain?->add(new ClassReflector($abstract));
 
                 return $instance;
             }
 
-            // Closure or instance definition.
+            // Closure or class-string definition.
             if (isset($this->definitions[$abstract])) {
                 $definition = $this->definitions[$abstract];
 
@@ -376,6 +549,10 @@ final class Container implements ContainerInterface
                     $chain?->add(new FunctionReflector($definition));
 
                     return $definition($this);
+                }
+
+                if (is_string($definition)) {
+                    return $this->autowire($chain, $definition);
                 }
             }
 
