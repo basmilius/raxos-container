@@ -6,9 +6,10 @@ namespace Raxos\Container;
 use Closure;
 use Generator;
 use Raxos\Container\Attribute\{Env, Inject, Proxy, Singleton, Tag};
-use Raxos\Container\Error\{AutowireFailedException, DependencyCannotAutowireException, DependencyCannotInstantiateException, InvalidCallableException, ReflectionFailedException, TaggedDependencyNotFoundException};
+use Raxos\Container\Error\{AutowireFailedException, CircularDependencyDetectedException, DependencyCannotAutowireException, DependencyCannotInstantiateException, InvalidCallableException, ReflectionFailedException, TaggedDependencyNotFoundException};
 use Raxos\Contract\Container\{ContainerExceptionInterface, ContainerInterface};
 use Raxos\Reflection\{ClassReflector, FunctionReflector, MethodReflector, ParameterReflector, TypeReflector};
+use Reflection;
 use ReflectionException;
 use ReflectionMethod;
 use Throwable;
@@ -39,6 +40,13 @@ use const DEBUG_BACKTRACE_IGNORE_ARGS;
  */
 class Container implements ContainerInterface
 {
+
+    /**
+     * @var array<string, true>
+     * @author Bas Milius <bas@mili.us>
+     * @since 3.2.0
+     */
+    private array $resolving = [];
 
     /**
      * Container constructor.
@@ -512,7 +520,7 @@ class Container implements ContainerInterface
      * @return object
      * @throws ContainerExceptionInterface
      * @author Bas Milius <bas@mili.us>
-     * @since 2.0.0
+     * @since 3.2.0
      */
     private function resolve(string $abstract, UnitEnum|string|null $tag = null): object
     {
@@ -525,45 +533,63 @@ class Container implements ContainerInterface
                 return $this->singletons[$identifier];
             }
 
-            $chain = $this->createChain();
+            if (isset($this->resolving[$identifier])) {
+                $chain = $this->createChain();
 
-            // Singletons that still need to be resolved (Closure factory).
-            if (isset($this->singletons[$identifier])) {
-                $instance = $this->singletons[$identifier];
-
-                if ($instance instanceof Closure) {
-                    $instance = $instance($this);
-                } elseif (is_string($instance)) {
-                    $instance = $this->autowire($chain, $instance);
+                if ($chain !== null) {
+                    foreach (array_keys($this->resolving) as $dependency) {
+                        $chain->add($dependency);
+                    }
                 }
 
-                $this->singletons[$identifier] = $instance;
-                $chain?->add(new ClassReflector($abstract));
-
-                return $instance;
+                throw new CircularDependencyDetectedException($chain, new Dependency($identifier));
             }
 
-            // Closure or class-string definition.
-            if (isset($this->definitions[$abstract])) {
-                $definition = $this->definitions[$abstract];
+            $this->resolving[$identifier] = true;
 
-                if ($definition instanceof Closure) {
-                    $chain?->add(new FunctionReflector($definition));
+            try {
+                $chain = $this->createChain();
 
-                    return $definition($this);
+                // Singletons that still need to be resolved (Closure factory).
+                if (isset($this->singletons[$identifier])) {
+                    $instance = $this->singletons[$identifier];
+
+                    if ($instance instanceof Closure) {
+                        $instance = $instance($this);
+                    } elseif (is_string($instance)) {
+                        $instance = $this->autowire($chain, $instance);
+                    }
+
+                    $this->singletons[$identifier] = $instance;
+                    $chain?->add(new ClassReflector($abstract));
+
+                    return $instance;
                 }
 
-                if (is_string($definition)) {
-                    return $this->autowire($chain, $definition);
+                // Closure or class-string definition.
+                if (isset($this->definitions[$abstract])) {
+                    $definition = $this->definitions[$abstract];
+
+                    if ($definition instanceof Closure) {
+                        $chain?->add(new FunctionReflector($definition));
+
+                        return $definition($this);
+                    }
+
+                    if (is_string($definition)) {
+                        return $this->autowire($chain, $definition);
+                    }
                 }
-            }
 
-            // If we don't have a tagged dependency at this point, we don't have it.
-            if ($tag !== null) {
-                throw new TaggedDependencyNotFoundException($chain, new Dependency($abstract), $tag);
-            }
+                // If we don't have a tagged dependency at this point, we don't have it.
+                if ($tag !== null) {
+                    throw new TaggedDependencyNotFoundException($chain, new Dependency($abstract), $tag);
+                }
 
-            return $this->autowire($chain, $abstract);
+                return $this->autowire($chain, $abstract);
+            } finally {
+                unset($this->resolving[$identifier]);
+            }
         } catch (ReflectionException $err) {
             throw new ReflectionFailedException($err);
         }
@@ -577,7 +603,7 @@ class Container implements ContainerInterface
      *
      * @return string
      * @author Bas Milius <bas@mili.us>
-     * @since 2.0.0
+     * @since 3.2.0
      */
     private function resolveTaggedIdentifier(string $abstract, UnitEnum|string|null $tag = null): string
     {
@@ -585,7 +611,7 @@ class Container implements ContainerInterface
             $tag = $tag->name;
         }
 
-        return $tag ? "{$abstract}@{$tag}" : $abstract;
+        return $tag !== null ? "{$abstract}@{$tag}" : $abstract;
     }
 
     /**

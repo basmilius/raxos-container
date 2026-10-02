@@ -12,9 +12,9 @@ use UnitEnum;
  *
  * @author Bas Milius <bas@mili.us>
  * @package Raxos\Container\Attribute
- * @since 2.0.0
+ * @since 3.2.0
  */
-#[Attribute(Attribute::TARGET_CLASS)]
+#[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_PARAMETER)]
 final readonly class Tag implements AttributeInterface
 {
 
