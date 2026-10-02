@@ -282,7 +282,7 @@ class Container implements ContainerInterface
                     $property->setValue(
                         $instance,
                         $property->getType()->class()->reflection->newLazyProxy(
-                            static fn() => $this->get($property->getType()->getName(), $inject->tag)
+                            fn() => $this->get($property->getType()->getName(), $inject->tag)
                         )
                     );
                 } else {
@@ -330,7 +330,7 @@ class Container implements ContainerInterface
                 }
 
                 yield $name => $this->autowireDependency(
-                    clone $chain,
+                    $chain === null ? null : clone $chain,
                     $parameter,
                     $parameter->getAttribute(Tag::class)?->name
                 );
@@ -520,7 +520,7 @@ class Container implements ContainerInterface
             $identifier = $this->resolveTaggedIdentifier($abstract, $tag);
 
             // Hot-path: already-resolved singleton (non-Closure). Skip reflection entirely.
-            if (isset($this->singletons[$identifier]) && !($this->singletons[$identifier] instanceof Closure)) {
+            if (isset($this->singletons[$identifier]) && is_object($this->singletons[$identifier]) && !($this->singletons[$identifier] instanceof Closure)) {
                 /** @var object */
                 return $this->singletons[$identifier];
             }
@@ -533,9 +533,11 @@ class Container implements ContainerInterface
 
                 if ($instance instanceof Closure) {
                     $instance = $instance($this);
-                    $this->singletons[$identifier] = $instance;
+                } elseif (is_string($instance)) {
+                    $instance = $this->autowire($chain, $instance);
                 }
 
+                $this->singletons[$identifier] = $instance;
                 $chain?->add(new ClassReflector($abstract));
 
                 return $instance;
