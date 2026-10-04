@@ -27,8 +27,6 @@ final readonly class Tag implements AttributeInterface
      */
     public function __construct(
         public UnitEnum|string $name
-    )
-    {
-    }
+    ) {}
 
 }

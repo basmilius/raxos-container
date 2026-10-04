@@ -20,7 +20,7 @@ it('resolves dependency names for classes, methods, parameters and named types',
 });
 
 it('compares dependency identities and includes callable source locations', function (): void {
-    $function = new FunctionReflector(static fn (): int => 1);
+    $function = new FunctionReflector(static fn(): int => 1);
     $dependency = new Dependency($function);
     expect($dependency->name)->toContain(__FILE__ . ':' . $function->getStartLine())
         ->and($dependency->shortName)->toContain(__FILE__)

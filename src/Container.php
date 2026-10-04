@@ -145,6 +145,7 @@ class Container implements ScopedContainerInterface
      * @param string $abstract
      * @param callable|string|null $concrete
      * @param UnitEnum|string|null $tag
+     *
      * @return void
      * @author Bas Milius <bas@mili.us>
      * @since 3.3.0
@@ -168,6 +169,7 @@ class Container implements ScopedContainerInterface
      *
      * @template T
      * @param callable(self):T $fn
+     *
      * @return T
      * @throws Throwable
      * @author Bas Milius <bas@mili.us>

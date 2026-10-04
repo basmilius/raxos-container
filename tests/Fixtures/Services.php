@@ -15,9 +15,7 @@ final class Dependency
 
 final readonly class Service
 {
-    public function __construct(public Dependency $dependency)
-    {
-    }
+    public function __construct(public Dependency $dependency) {}
 }
 
 final class LazyService
@@ -29,9 +27,7 @@ final class LazyService
 #[Singleton]
 final class AttributedSingleton
 {
-    public function __construct(public Dependency $dependency)
-    {
-    }
+    public function __construct(public Dependency $dependency) {}
 }
 
 final class InjectedService
@@ -50,16 +46,12 @@ final class InjectedService
 
 final class CircularFirst
 {
-    public function __construct(public CircularSecond $second)
-    {
-    }
+    public function __construct(public CircularSecond $second) {}
 }
 
 final class CircularSecond
 {
-    public function __construct(public CircularFirst $first)
-    {
-    }
+    public function __construct(public CircularFirst $first) {}
 }
 
 final class InvokableService

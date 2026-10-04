@@ -21,6 +21,6 @@ it('preserves resolution order and exposes its source location', function (): vo
 it('rejects repeated dependency identities without adding a duplicate', function (): void {
     $chain = new DependencyChain('unit.php', 42);
     $chain->add('First');
-    expect(fn () => $chain->add('First'))->toThrow(CircularDependencyDetectedException::class)
+    expect(fn() => $chain->add('First'))->toThrow(CircularDependencyDetectedException::class)
         ->and($chain->toArray())->toHaveCount(1);
 });

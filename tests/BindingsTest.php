@@ -67,6 +67,7 @@ it('releases failed singleton factories so a later attempt can succeed', functio
         if (++$attempts === 1) {
             throw new RuntimeException('temporary');
         }
+
         return new Dependency();
     });
     expect(fn(): object => $container->get(Dependency::class))->toThrow(RuntimeException::class, 'temporary');

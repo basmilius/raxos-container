@@ -25,5 +25,5 @@ it('translates missing services and preserves failures of registered services', 
         expect($error)->toBeInstanceOf(NotFoundExceptionInterface::class)->and($error->getPrevious())->not->toBeNull();
     }
     $container->bind(Countable::class, Countable::class);
-    expect(fn () => $adapter->get(Countable::class))->toThrow(DependencyCannotInstantiateException::class);
+    expect(fn() => $adapter->get(Countable::class))->toThrow(DependencyCannotInstantiateException::class);
 });

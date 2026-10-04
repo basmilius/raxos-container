@@ -13,7 +13,7 @@ it('autowires constructor dependencies in production and development', function 
 
 it('detects constructor cycles in production and development and cleans up the resolution state', function (bool $production): void {
     $container = new Container($production);
-    expect(fn () => $container->get(RaxosTests\Container\CircularFirst::class))->toThrow(Raxos\Container\Error\CircularDependencyDetectedException::class);
+    expect(fn() => $container->get(RaxosTests\Container\CircularFirst::class))->toThrow(Raxos\Container\Error\CircularDependencyDetectedException::class);
     expect($container->get(RaxosTests\Container\Dependency::class)->value())->toBe(42);
 })->with([false, true]);
 
@@ -47,10 +47,10 @@ it('resolves singleton class strings once', function (): void {
 
 it('resolves singleton factories once and regular bindings for every request', function (): void {
     $container = new Container();
-    $container->singleton(stdClass::class, static fn () => new stdClass());
+    $container->singleton(stdClass::class, static fn() => new stdClass());
     expect($container->get(stdClass::class))->toBe($container->get(stdClass::class));
     $transient = new Container();
-    $transient->bind(stdClass::class, static fn () => new stdClass());
+    $transient->bind(stdClass::class, static fn() => new stdClass());
     expect($transient->get(stdClass::class))->not->toBe($transient->get(stdClass::class));
 });
 
@@ -67,20 +67,21 @@ it('detects recursive singleton factories and leaves the container usable after 
         if (++$calls > 4) {
             throw new LogicException('Recursion guard failed.');
         }
+
         return $container->get('recursive');
     });
-    expect(fn () => $container->get('recursive'))->toThrow(Raxos\Container\Error\CircularDependencyDetectedException::class);
+    expect(fn() => $container->get('recursive'))->toThrow(Raxos\Container\Error\CircularDependencyDetectedException::class);
     $container->instance('recursive', new stdClass());
     expect($container->get('recursive'))->toBeInstanceOf(stdClass::class)->and($calls)->toBe(1);
 })->with([false, true]);
 
 it('reports uninstantiable, missing and untyped required dependencies while allowing optional unions', function (): void {
     $container = new Container();
-    expect(fn () => $container->get(Countable::class))->toThrow(Raxos\Container\Error\DependencyCannotInstantiateException::class)
-        ->and(fn () => $container->get('MissingRaxosUnitClass'))->toThrow(Raxos\Container\Error\ReflectionFailedException::class)
-        ->and(fn () => $container->call(static fn (int $value): int => $value))->toThrow(Raxos\Container\Error\DependencyCannotAutowireException::class)
-        ->and(fn () => $container->call([new stdClass(), 'missing']))->toThrow(Raxos\Container\Error\ReflectionFailedException::class);
-    expect($container->call(static fn (Countable|null $value = null): ?Countable => $value))->toBeNull()
-        ->and($container->call(static fn (Countable|RaxosTests\Container\Dependency $value): object => $value))->toBeInstanceOf(RaxosTests\Container\Dependency::class)
-        ->and($container->call(static fn (array $values): array => $values))->toBe([]);
+    expect(fn() => $container->get(Countable::class))->toThrow(Raxos\Container\Error\DependencyCannotInstantiateException::class)
+        ->and(fn() => $container->get('MissingRaxosUnitClass'))->toThrow(Raxos\Container\Error\ReflectionFailedException::class)
+        ->and(fn() => $container->call(static fn(int $value): int => $value))->toThrow(Raxos\Container\Error\DependencyCannotAutowireException::class)
+        ->and(fn() => $container->call([new stdClass(), 'missing']))->toThrow(Raxos\Container\Error\ReflectionFailedException::class);
+    expect($container->call(static fn(Countable|null $value = null): ?Countable => $value))->toBeNull()
+        ->and($container->call(static fn(Countable|RaxosTests\Container\Dependency $value): object => $value))->toBeInstanceOf(RaxosTests\Container\Dependency::class)
+        ->and($container->call(static fn(array $values): array => $values))->toBe([]);
 });

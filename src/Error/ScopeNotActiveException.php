@@ -21,6 +21,7 @@ final class ScopeNotActiveException extends Exception implements ContainerExcept
      * Identifies the binding that requires an active scope.
      *
      * @param string $abstract
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 3.3.0
      */

@@ -16,7 +16,7 @@ it('keeps zero and enum tags separate from untagged dependencies', function (): 
     $container->instance(Dependency::class, $zero, '0');
     $container->instance(Dependency::class, $primary, UnitTag::PRIMARY);
     expect($container->get(Dependency::class))->toBe($plain)->and($container->get(Dependency::class, '0'))->toBe($zero)
-        ->and($container->call(static fn (#[Tag('0')] Dependency $dependency): Dependency => $dependency))->toBe($zero)
+        ->and($container->call(static fn(#[Tag('0')] Dependency $dependency): Dependency => $dependency))->toBe($zero)
         ->and(iterator_to_array($container->tagged(UnitTag::PRIMARY)))->toBe([Dependency::class => $primary]);
     $properties = $container->get(UnitTaggedProperties::class);
     expect($properties->zero)->toBe($zero)->and($properties->primary)->toBe($primary);
