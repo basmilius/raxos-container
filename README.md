@@ -20,7 +20,7 @@ Resolve services through constructor injection, explicit bindings and PHP attrib
 Requires PHP 8.5 or later. Composer checks the remaining package and extension dependencies declared in [composer.json](composer.json).
 
 ```sh
-composer require "raxos/container:^3.2"
+composer require "raxos/container:^3.3"
 ```
 
 ## Usage
@@ -77,3 +77,5 @@ See [Testing Raxos](https://github.com/basmilius/raxos/blob/main/TESTING.md) for
 ## License
 
 [MIT](LICENSE). Copyright (c) 2017 - present Bas Milius.
+
+See [scoped services](https://raxos.dev/container/scopes) for the optional APIs and their lifetime or transport guarantees.

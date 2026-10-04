@@ -34,10 +34,10 @@
     "require": {
         "jetbrains/phpstorm-attributes": "^1.2",
         "php": ">=8.5",
-        "raxos/contract": "*",
-        "raxos/error": "*",
-        "raxos/foundation": "*",
-        "raxos/reflection": "*"
+        "raxos/contract": "^3.3",
+        "raxos/error": "^3.2",
+        "raxos/foundation": "^3.2",
+        "raxos/reflection": "^3.2"
     },
     "suggest": {
         "psr/container": "Required for PsrContainerAdapter to expose the container as a PSR-11 ContainerInterface."
@@ -53,5 +53,10 @@
     },
     "scripts": {
         "test": "pest --compact"
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "3.3.x-dev"
+        }
     }
 }

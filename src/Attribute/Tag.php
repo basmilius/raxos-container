@@ -12,12 +12,11 @@ use UnitEnum;
  *
  * @author Bas Milius <bas@mili.us>
  * @package Raxos\Container\Attribute
- * @since 3.2.0
+ * @since 2.0.0
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_PARAMETER)]
 final readonly class Tag implements AttributeInterface
 {
-
     /**
      * Tag constructor.
      *
@@ -28,6 +27,8 @@ final readonly class Tag implements AttributeInterface
      */
     public function __construct(
         public UnitEnum|string $name
-    ) {}
+    )
+    {
+    }
 
 }

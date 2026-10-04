@@ -5,19 +5,38 @@ namespace Raxos\Container;
 
 use Closure;
 use Generator;
-use Raxos\Container\Attribute\{Env, Inject, Proxy, Singleton, Tag};
-use Raxos\Container\Error\{AutowireFailedException, CircularDependencyDetectedException, DependencyCannotAutowireException, DependencyCannotInstantiateException, InvalidCallableException, ReflectionFailedException, TaggedDependencyNotFoundException};
-use Raxos\Contract\Container\{ContainerExceptionInterface, ContainerInterface};
-use Raxos\Reflection\{ClassReflector, FunctionReflector, MethodReflector, ParameterReflector, TypeReflector};
-use Reflection;
+use Raxos\Container\Attribute\Env;
+use Raxos\Container\Attribute\Inject;
+use Raxos\Container\Attribute\Proxy;
+use Raxos\Container\Attribute\Singleton;
+use Raxos\Container\Attribute\Tag;
+use Raxos\Container\Error\AutowireFailedException;
+use Raxos\Container\Error\CircularDependencyDetectedException;
+use Raxos\Container\Error\DependencyCannotAutowireException;
+use Raxos\Container\Error\DependencyCannotInstantiateException;
+use Raxos\Container\Error\InvalidCallableException;
+use Raxos\Container\Error\ReflectionFailedException;
+use Raxos\Container\Error\ScopeNotActiveException;
+use Raxos\Container\Error\TaggedDependencyNotFoundException;
+use Raxos\Contract\Container\ContainerExceptionInterface;
+use Raxos\Contract\Container\ContainerInterface;
+use Raxos\Contract\Container\ScopedContainerInterface;
+use Raxos\Reflection\ClassReflector;
+use Raxos\Reflection\FunctionReflector;
+use Raxos\Reflection\MethodReflector;
+use Raxos\Reflection\ParameterReflector;
+use Raxos\Reflection\TypeReflector;
 use ReflectionException;
 use ReflectionMethod;
 use Throwable;
 use UnitEnum;
 use function array_filter;
 use function array_key_exists;
+use function array_key_last;
+use function array_pop;
 use function debug_backtrace;
 use function is_array;
+use function is_callable;
 use function is_object;
 use function is_string;
 use function iterator_to_array;
@@ -34,19 +53,40 @@ use const DEBUG_BACKTRACE_IGNORE_ARGS;
 /**
  * Class Container
  *
+ * Resolves constructor dependencies through bindings, application singletons and isolated scopes.
+ *
  * @author Bas Milius <bas@mili.us>
  * @package Raxos\Container
  * @since 2.0.0
  */
-class Container implements ContainerInterface
+class Container implements ScopedContainerInterface
 {
-
     /**
+     * Tracks the active dependency path so cycles fail before recursive construction.
+     *
      * @var array<string, true>
      * @author Bas Milius <bas@mili.us>
      * @since 3.2.0
      */
     private array $resolving = [];
+
+    /**
+     * Registers factories whose instances belong to the current scope rather than the application.
+     *
+     * @var array<string, callable|string|null>
+     * @author Bas Milius <bas@mili.us>
+     * @since 3.3.0
+     */
+    private array $scopedDefinitions = [];
+
+    /**
+     * Keeps nested scopes independent and releases each scope's instances when its callback ends.
+     *
+     * @var list<array<string, object>>
+     * @author Bas Milius <bas@mili.us>
+     * @since 3.3.0
+     */
+    private array $scopes = [];
 
     /**
      * Container constructor.
@@ -74,7 +114,10 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    public function bind(string $abstract, callable|string|null $concrete): void
+    public function bind(
+        string $abstract,
+        callable|string|null $concrete
+    ): void
     {
         $this->definitions[$abstract] = $concrete;
     }
@@ -84,7 +127,10 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    public function bindIf(string $abstract, callable|string|null $concrete): void
+    public function bindIf(
+        string $abstract,
+        callable|string|null $concrete
+    ): void
     {
         if ($this->has($abstract)) {
             return;
@@ -94,11 +140,60 @@ class Container implements ContainerInterface
     }
 
     /**
+     * Registers a binding that resolves once per scope and fails when requested outside a scope.
+     *
+     * @param string $abstract
+     * @param callable|string|null $concrete
+     * @param UnitEnum|string|null $tag
+     * @return void
+     * @author Bas Milius <bas@mili.us>
+     * @since 3.3.0
+     */
+    public function scoped(
+        string $abstract,
+        callable|string|null $concrete = null,
+        UnitEnum|string|null $tag = null
+    ): void
+    {
+        $identifier = $this->resolveTaggedIdentifier($abstract, $tag);
+        $this->scopedDefinitions[$identifier] = $concrete;
+
+        foreach ($this->scopes as &$scope) {
+            unset($scope[$identifier]);
+        }
+    }
+
+    /**
+     * Nested scopes have independent instances; the enclosing scope is restored even after an exception.
+     *
+     * @template T
+     * @param callable(self):T $fn
+     * @return T
+     * @throws Throwable
+     * @author Bas Milius <bas@mili.us>
+     * @since 3.3.0
+     */
+    public function scope(callable $fn): mixed
+    {
+        $this->scopes[] = [];
+
+        try {
+            return $fn($this);
+        } finally {
+            array_pop($this->scopes);
+        }
+    }
+
+    /**
      * {@inheritdoc}
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    public function singleton(string $abstract, callable|string|null $concrete, UnitEnum|string|null $tag = null): void
+    public function singleton(
+        string $abstract,
+        callable|string|null $concrete,
+        UnitEnum|string|null $tag = null
+    ): void
     {
         $abstract = $this->resolveTaggedIdentifier($abstract, $tag);
 
@@ -110,7 +205,11 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    public function singletonIf(string $abstract, callable|string|null $concrete, UnitEnum|string|null $tag = null): void
+    public function singletonIf(
+        string $abstract,
+        callable|string|null $concrete,
+        UnitEnum|string|null $tag = null
+    ): void
     {
         if ($this->has($abstract, $tag)) {
             return;
@@ -124,7 +223,11 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.2.0
      */
-    public function instance(string $abstract, object $instance, UnitEnum|string|null $tag = null): void
+    public function instance(
+        string $abstract,
+        object $instance,
+        UnitEnum|string|null $tag = null
+    ): void
     {
         $identifier = $this->resolveTaggedIdentifier($abstract, $tag);
 
@@ -158,12 +261,29 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    public function unbind(string $abstract, bool $tagged = false): void
+    public function unbind(
+        string $abstract,
+        bool $tagged = false
+    ): void
     {
-        unset($this->definitions[$abstract], $this->singletons[$abstract]);
+        unset($this->definitions[$abstract], $this->singletons[$abstract], $this->scopedDefinitions[$abstract]);
+
+        foreach ($this->scopes as &$scope) {
+            unset($scope[$abstract]);
+        }
 
         if (!$tagged) {
             return;
+        }
+
+        foreach ($this->scopedDefinitions as $identifier => $_) {
+            if (str_starts_with($identifier, "{$abstract}@")) {
+                unset($this->scopedDefinitions[$identifier]);
+
+                foreach ($this->scopes as &$scope) {
+                    unset($scope[$identifier]);
+                }
+            }
         }
 
         $this->singletons = array_filter(
@@ -178,7 +298,10 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    public function get(string $abstract, UnitEnum|string|null $tag = null): object
+    public function get(
+        string $abstract,
+        UnitEnum|string|null $tag = null
+    ): object
     {
         return $this->resolve($abstract, $tag);
     }
@@ -188,9 +311,13 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    public function has(string $abstract, UnitEnum|string|null $tag = null): bool
+    public function has(
+        string $abstract,
+        UnitEnum|string|null $tag = null
+    ): bool
     {
-        return isset($this->definitions[$abstract])
+        return array_key_exists($this->resolveTaggedIdentifier($abstract, $tag), $this->scopedDefinitions)
+            || isset($this->definitions[$abstract])
             || isset($this->singletons[$this->resolveTaggedIdentifier($abstract, $tag)]);
     }
 
@@ -199,7 +326,10 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.2.0
      */
-    public function call(Closure|array|string $callable, array $args = []): mixed
+    public function call(
+        Closure|array|string $callable,
+        array $args = []
+    ): mixed
     {
         try {
             $chain = $this->createChain();
@@ -259,13 +389,18 @@ class Container implements ContainerInterface
      *
      * @param DependencyChain|null $chain
      * @param string $abstract
+     * @param bool $cacheSingleton
      *
      * @return object
      * @throws ContainerExceptionInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    private function autowire(?DependencyChain $chain, string $abstract): object
+    private function autowire(
+        ?DependencyChain $chain,
+        string $abstract,
+        bool $cacheSingleton = true
+    ): object
     {
         try {
             $classRef = new ClassReflector($abstract);
@@ -300,7 +435,7 @@ class Container implements ContainerInterface
 
             $singleton = $classRef->getAttribute(Singleton::class);
 
-            if ($singleton !== null) {
+            if ($singleton !== null && $cacheSingleton) {
                 $identifier = $this->resolveTaggedIdentifier($abstract, $singleton->tag);
                 $this->singletons[$identifier] = $instance;
             }
@@ -323,7 +458,11 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    private function autowireDependencies(?DependencyChain $chain, FunctionReflector|MethodReflector $method, array $args = []): Generator
+    private function autowireDependencies(
+        ?DependencyChain $chain,
+        FunctionReflector|MethodReflector $method,
+        array $args = []
+    ): Generator
     {
         try {
             $chain?->add($method);
@@ -360,7 +499,11 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    private function autowireDependency(?DependencyChain $chain, ParameterReflector $parameter, UnitEnum|string|null $tag = null): mixed
+    private function autowireDependency(
+        ?DependencyChain $chain,
+        ParameterReflector $parameter,
+        UnitEnum|string|null $tag = null
+    ): mixed
     {
         try {
             $parameterType = $parameter->getType();
@@ -407,7 +550,10 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    private function autowireBuiltInDependency(?DependencyChain $chain, ParameterReflector $parameter): mixed
+    private function autowireBuiltInDependency(
+        ?DependencyChain $chain,
+        ParameterReflector $parameter
+    ): mixed
     {
         try {
             $env = $parameter->getAttribute(Env::class);
@@ -454,7 +600,11 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.2.0
      */
-    private function resolveEnvDependency(?DependencyChain $chain, ParameterReflector $parameter, Env $env): string|int|float|bool|null
+    private function resolveEnvDependency(
+        ?DependencyChain $chain,
+        ParameterReflector $parameter,
+        Env $env
+    ): string|int|float|bool|null
     {
         $raw = env($env->name);
 
@@ -495,7 +645,11 @@ class Container implements ContainerInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
-    private function autowireObjectDependency(TypeReflector $typeRef, UnitEnum|string|null $tag = null, bool $proxy = false): object
+    private function autowireObjectDependency(
+        TypeReflector $typeRef,
+        UnitEnum|string|null $tag = null,
+        bool $proxy = false
+    ): object
     {
         try {
             if ($proxy) {
@@ -520,15 +674,28 @@ class Container implements ContainerInterface
      * @return object
      * @throws ContainerExceptionInterface
      * @author Bas Milius <bas@mili.us>
-     * @since 3.2.0
+     * @since 2.0.0
      */
-    private function resolve(string $abstract, UnitEnum|string|null $tag = null): object
+    private function resolve(
+        string $abstract,
+        UnitEnum|string|null $tag = null
+    ): object
     {
         try {
             $identifier = $this->resolveTaggedIdentifier($abstract, $tag);
 
-            // Hot-path: already-resolved singleton (non-Closure). Skip reflection entirely.
-            if (isset($this->singletons[$identifier]) && is_object($this->singletons[$identifier]) && !($this->singletons[$identifier] instanceof Closure)) {
+            $scoped = array_key_exists($identifier, $this->scopedDefinitions);
+            $scopeIndex = array_key_last($this->scopes);
+
+            if ($scoped && $scopeIndex === null) {
+                throw new ScopeNotActiveException($abstract);
+            }
+
+            if ($scoped && isset($this->scopes[$scopeIndex][$identifier])) {
+                return $this->scopes[$scopeIndex][$identifier];
+            }
+
+            if (!$scoped && isset($this->singletons[$identifier]) && is_object($this->singletons[$identifier]) && !($this->singletons[$identifier] instanceof Closure)) {
                 /** @var object */
                 return $this->singletons[$identifier];
             }
@@ -550,7 +717,16 @@ class Container implements ContainerInterface
             try {
                 $chain = $this->createChain();
 
-                // Singletons that still need to be resolved (Closure factory).
+                if ($scoped) {
+                    $definition = $this->scopedDefinitions[$identifier];
+                    $instance = is_callable($definition)
+                        ? $definition($this)
+                        : $this->autowire($chain, is_string($definition) ? $definition : $abstract, cacheSingleton: false);
+                    $this->scopes[$scopeIndex][$identifier] = $instance;
+
+                    return $instance;
+                }
+
                 if (isset($this->singletons[$identifier])) {
                     $instance = $this->singletons[$identifier];
 
@@ -561,7 +737,7 @@ class Container implements ContainerInterface
                     }
 
                     $this->singletons[$identifier] = $instance;
-                    $chain?->add(new ClassReflector($abstract));
+                    $chain?->add(new ClassReflector($instance));
 
                     return $instance;
                 }
@@ -603,9 +779,12 @@ class Container implements ContainerInterface
      *
      * @return string
      * @author Bas Milius <bas@mili.us>
-     * @since 3.2.0
+     * @since 2.0.0
      */
-    private function resolveTaggedIdentifier(string $abstract, UnitEnum|string|null $tag = null): string
+    private function resolveTaggedIdentifier(
+        string $abstract,
+        UnitEnum|string|null $tag = null
+    ): string
     {
         if ($tag instanceof UnitEnum) {
             $tag = $tag->name;
@@ -631,5 +810,4 @@ class Container implements ContainerInterface
 
         return new DependencyChain($trace[1]['file'], $trace[1]['line']);
     }
-
 }
