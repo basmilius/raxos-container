@@ -61,6 +61,7 @@ use const DEBUG_BACKTRACE_IGNORE_ARGS;
  */
 class Container implements ScopedContainerInterface
 {
+
     /**
      * Tracks the active dependency path so cycles fail before recursive construction.
      *
@@ -111,6 +112,7 @@ class Container implements ScopedContainerInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
@@ -124,6 +126,7 @@ class Container implements ScopedContainerInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
@@ -188,6 +191,7 @@ class Container implements ScopedContainerInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
@@ -204,6 +208,7 @@ class Container implements ScopedContainerInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
@@ -222,6 +227,7 @@ class Container implements ScopedContainerInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.2.0
      */
@@ -238,6 +244,7 @@ class Container implements ScopedContainerInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.2.0
      */
@@ -260,6 +267,7 @@ class Container implements ScopedContainerInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
@@ -297,6 +305,7 @@ class Container implements ScopedContainerInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
@@ -310,6 +319,7 @@ class Container implements ScopedContainerInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
@@ -325,6 +335,7 @@ class Container implements ScopedContainerInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.2.0
      */
@@ -812,4 +823,5 @@ class Container implements ScopedContainerInterface
 
         return new DependencyChain($trace[1]['file'], $trace[1]['line']);
     }
+
 }

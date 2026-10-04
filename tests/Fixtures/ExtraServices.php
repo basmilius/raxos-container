@@ -9,11 +9,14 @@ use Raxos\Container\Attribute\Singleton;
 
 enum UnitTag
 {
+
     case PRIMARY;
+
 }
 
 class UnitLazyDependency
 {
+
     public static int $instances = 0;
 
     public int $number;
@@ -28,20 +31,25 @@ class UnitLazyDependency
     {
         return $this->number;
     }
+
 }
 
 final readonly class UnitProxyConstructor
 {
+
     public function __construct(#[Proxy] public UnitLazyDependency $dependency) {}
+
 }
 
 final class UnitTaggedProperties
 {
+
     #[Inject('0')]
     public Dependency $zero;
 
     #[Inject(UnitTag::PRIMARY)]
     public Dependency $primary;
+
 }
 
 #[Singleton('0')]
@@ -52,5 +60,7 @@ interface ScopedContextContract {}
 #[Singleton]
 final class ScopedContext implements ScopedContextContract
 {
+
     public array $payload = [];
+
 }

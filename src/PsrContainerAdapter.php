@@ -31,6 +31,7 @@ final readonly class PsrContainerAdapter implements PsrContainerInterface
 
     /**
      * {@inheritdoc}
+     *
      * @throws ContainerExceptionInterface
      * @author Bas Milius <bas@mili.us>
      * @since 2.2.0
@@ -50,6 +51,7 @@ final readonly class PsrContainerAdapter implements PsrContainerInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.2.0
      */

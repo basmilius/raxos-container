@@ -91,6 +91,7 @@ final class DependencyChain implements ArrayableInterface, DebuggableInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */
@@ -101,6 +102,7 @@ final class DependencyChain implements ArrayableInterface, DebuggableInterface
 
     /**
      * {@inheritdoc}
+     *
      * @author Bas Milius <bas@mili.us>
      * @since 2.0.0
      */

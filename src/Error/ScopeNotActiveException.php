@@ -17,6 +17,7 @@ use Raxos\Error\Exception;
  */
 final class ScopeNotActiveException extends Exception implements ContainerExceptionInterface
 {
+
     /**
      * Identifies the binding that requires an active scope.
      *
@@ -29,4 +30,5 @@ final class ScopeNotActiveException extends Exception implements ContainerExcept
     {
         parent::__construct('container_scope_not_active', "Scoped dependency {$abstract} requires an active scope.");
     }
+
 }

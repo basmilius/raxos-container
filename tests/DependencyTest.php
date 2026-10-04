@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 use Raxos\Container\Dependency;
 use Raxos\Reflection\{ClassReflector, FunctionReflector, TypeReflector};
-use RaxosTests\Container\Service;
+use RaxosTests\Container\{Dependency as TestDependency, Service};
 
 covers(Dependency::class);
 
@@ -15,7 +15,7 @@ it('resolves dependency names for classes, methods, parameters and named types',
         ->and(new Dependency($class)->shortName)->toBe('Service')->and(new Dependency($class)->typeName)->toBe('Service')
         ->and(new Dependency($method)->name)->toBe(Service::class . '::__construct')
         ->and(new Dependency($method)->typeName)->toBe('Service')
-        ->and(new Dependency($parameter)->name)->toBe(RaxosTests\Container\Dependency::class)
+        ->and(new Dependency($parameter)->name)->toBe(TestDependency::class)
         ->and(new Dependency(new TypeReflector(Service::class))->shortName)->toBe('Service');
 });
 

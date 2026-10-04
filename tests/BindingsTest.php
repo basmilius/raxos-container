@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Raxos\Container\Attribute\Env;
 use Raxos\Container\Container;
+use Raxos\Container\Error\{InvalidCallableException, TaggedDependencyNotFoundException};
 use Raxos\Contract\Container\ContainerExceptionInterface;
 use RaxosTests\Container\Dependency;
 
@@ -56,8 +57,8 @@ it('casts configured environment values and falls back when the value is absent'
 
 it('rejects missing tagged services and invalid callables', function (): void {
     $container = new Container();
-    expect(fn(): object => $container->get(Dependency::class, 'missing'))->toThrow(Raxos\Container\Error\TaggedDependencyNotFoundException::class)
-        ->and(fn(): mixed => $container->call([3, 'missing']))->toThrow(Raxos\Container\Error\InvalidCallableException::class);
+    expect(fn(): object => $container->get(Dependency::class, 'missing'))->toThrow(TaggedDependencyNotFoundException::class)
+        ->and(fn(): mixed => $container->call([3, 'missing']))->toThrow(InvalidCallableException::class);
 });
 
 it('releases failed singleton factories so a later attempt can succeed', function (): void {

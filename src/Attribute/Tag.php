@@ -17,6 +17,7 @@ use UnitEnum;
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_PARAMETER)]
 final readonly class Tag implements AttributeInterface
 {
+
     /**
      * Tag constructor.
      *
