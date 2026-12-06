@@ -8,7 +8,7 @@
 
 Resolve services through constructor injection, explicit bindings and PHP attributes.
 
-[Documentation](https://raxos.dev/container/) | [Packagist](https://packagist.org/packages/raxos/container) | [Raxos](https://github.com/basmilius/raxos)
+[Documentation](https://raxos.dev/container/) | [Packagist](https://packagist.org/packages/raxos/container) | [Raxos](https://github.com/RaxosPHP/workspace)
 
 - Class and factory bindings, shared singletons and prebuilt instances.
 - Automatic constructor injection and dependency-cycle detection.
@@ -66,13 +66,13 @@ echo $service->catalog->name(42);
 Run this library's Pest suite from the Raxos workspace:
 
 ```sh
-git clone --recurse-submodules https://github.com/basmilius/raxos.git
+git clone --recurse-submodules https://github.com/RaxosPHP/workspace.git
 cd raxos
 composer install
 vendor/bin/pest --testsuite=container
 ```
 
-See [Testing Raxos](https://github.com/basmilius/raxos/blob/main/TESTING.md) for PHP extensions, integration services and coverage commands. The library's [Tests workflow](.github/workflows/tests.yml) also runs in GitHub Actions.
+See [Testing Raxos](https://github.com/RaxosPHP/workspace/blob/main/TESTING.md) for PHP extensions, integration services and coverage commands. The library's [Tests workflow](.github/workflows/tests.yml) also runs in GitHub Actions.
 
 ## License
 

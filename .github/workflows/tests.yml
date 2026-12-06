@@ -23,11 +23,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          repository: basmilius/raxos
+          repository: RaxosPHP/workspace
           submodules: recursive
           persist-credentials: false
       - name: Check out current dependency branches
-        run: git submodule foreach 'git fetch --depth=1 https://github.com/basmilius/raxos-$name.git main && git checkout --detach FETCH_HEAD'
+        run: git submodule foreach 'git fetch --depth=1 https://github.com/RaxosPHP/$name.git main && git checkout --detach FETCH_HEAD'
       - uses: actions/checkout@v7
         with:
           path: container
